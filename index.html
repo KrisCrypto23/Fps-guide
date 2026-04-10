@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Максимальная оптимизация FPS во всех играх</title>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #00e676;
+    --green-dim: #00c853;
+    --blue: #00b0ff;
+    --yellow: #ffd600;
+    --red: #ff1744;
+    --dark: #080c0e;
+    --card: #0d1317;
+    --card2: #111820;
+    --border: #1e2d35;
+    --text: #ddeaf0;
+    --muted: #7a9aaa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse 70% 35% at 50% 0%, rgba(0,230,118,0.12) 0%, transparent 65%),
+      radial-gradient(ellipse 50% 25% at 90% 60%, rgba(0,176,255,0.07) 0%, transparent 55%);
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 56px 20px 36px;
+    position: relative;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 10%; right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,230,118,0.1);
+    border: 1px solid rgba(0,230,118,0.3);
+    color: var(--green);
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 6px 18px;
+    border-radius: 3px;
+    margin-bottom: 22px;
+  }
+  .hero-badge::before {
+    content: '';
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+  .hero h1 {
+    font-family: 'Russo One', sans-serif;
+    font-size: clamp(2rem, 5.5vw, 3.8rem);
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: -1px;
+  }
+  .hero h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, var(--green), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero-sub {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-top: 14px;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.65;
+  }
+
+  /* FPS METER VISUAL */
+  .fps-meter {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 28px 0 0;
+    align-items: flex-end;
+  }
+  .fps-bar {
+    width: 8px;
+    border-radius: 3px 3px 0 0;
+    opacity: 0.85;
+  }
+
+  /* CONTAINER */
+  .container {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 0 20px 70px;
+  }
+
+  /* SECTION HEADER */
+  .sh {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 52px 0 18px;
+  }
+  .sh-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--green-dim), var(--blue));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+  .sh h2 {
+    font-family: 'Russo One', sans-serif;
+    font-size: 1.25rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #fff;
+  }
+  .sh-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* PRIORITY BLOCKS — главные параметры */
+  .priority-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 12px;
+  }
+  .pblock {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .pblock:hover { border-color: var(--green); transform: translateY(-3px); }
+  .pblock::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .pblock.impact-max::before { background: linear-gradient(90deg, var(--green), var(--green-dim)); }
+  .pblock.impact-high::before { background: linear-gradient(90deg, var(--blue), #00e5ff); }
+  .pblock.impact-med::before { background: linear-gradient(90deg, var(--yellow), #ff9100); }
+  .pblock-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .impact-max .pblock-tag { color: var(--green); }
+  .impact-high .pblock-tag { color: var(--blue); }
+  .impact-med .pblock-tag { color: var(--yellow); }
+  .pblock-title {
+    font-family: 'Russo One', sans-serif;
+    font-size: 1rem;
+    color: #fff;
+    margin-bottom: 10px;
+  }
+  .pblock-emoji { font-size: 1.6rem; display: block; margin-bottom: 10px; }
+  .pblock p {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .pblock-tip {
+    margin-top: 10px;
+    padding: 8px 11px;
+    background: rgba(0,230,118,0.06);
+    border-left: 2px solid var(--green);
+    font-size: 0.78rem;
+    color: #88ffbb;
+    line-height: 1.55;
+    border-radius: 0 5px 5px 0;
+  }
+
+  /* STEP LIST */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    align-items: start;
+    transition: border-color 0.2s;
+  }
+  .step:hover { border-color: rgba(0,176,255,0.4); }
+  .step-num {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--green-dim), var(--blue));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Russo One', sans-serif;
+    font-size: 0.85rem;
+    color: #000;
+    flex-shrink: 0;
+  }
+  .step strong {
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .step p {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .step code {
+    font-family: monospace;
+    background: rgba(255,255,255,0.07);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: var(--green);
+    border: 1px solid rgba(0,230,118,0.2);
+  }
+
+  /* GRAPHICS TABLE */
+  .gtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+  }
+  .gtable th {
+    text-align: left;
+    padding: 10px 14px;
+    font-family: 'Russo One', sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .gtable td {
+    padding: 11px 14px;
+    border-bottom: 1px solid rgba(30,45,53,0.7);
+    vertical-align: middle;
+    line-height: 1.5;
+  }
+  .gtable tr:last-child td { border-bottom: none; }
+  .gtable tr:hover td { background: rgba(0,230,118,0.03); }
+  .setting-name { font-weight: 700; color: #fff; }
+  .impact-chip {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  .chip-max { background: rgba(0,230,118,0.15); color: var(--green); border: 1px solid rgba(0,230,118,0.3); }
+  .chip-high { background: rgba(255,214,0,0.12); color: var(--yellow); border: 1px solid rgba(255,214,0,0.3); }
+  .chip-low { background: rgba(100,120,140,0.15); color: var(--muted); border: 1px solid var(--border); }
+  .rec-val { color: var(--blue); font-weight: 700; }
+
+  /* TOOLS */
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .tool-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    transition: border-color 0.2s;
+  }
+  .tool-card:hover { border-color: var(--blue); }
+  .tool-name {
+    font-family: 'Russo One', sans-serif;
+    font-size: 0.95rem;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .tool-free {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    margin-left: 6px;
+    background: rgba(0,230,118,0.15);
+    color: var(--green);
+    border: 1px solid rgba(0,230,118,0.25);
+    vertical-align: middle;
+  }
+  .tool-desc {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* UPSCALING BLOCK */
+  .upscale-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 600px) { .upscale-grid { grid-template-columns: 1fr; } }
+  .upscale-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-align: center;
+  }
+  .upscale-logo {
+    font-family: 'Russo One', sans-serif;
+    font-size: 1.3rem;
+    margin-bottom: 6px;
+  }
+  .upscale-logo.nvidia { color: #76b900; }
+  .upscale-logo.amd { color: #ed1c24; }
+  .upscale-logo.intel { color: #0071c5; }
+  .upscale-name { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; }
+  .upscale-fps {
+    font-family: 'Russo One', sans-serif;
+    font-size: 1.4rem;
+    background: linear-gradient(90deg, var(--green), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .upscale-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+  /* WARN */
+  .warn {
+    background: rgba(255,214,0,0.06);
+    border: 1px solid rgba(255,214,0,0.25);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.83rem;
+    color: #ffe082;
+    line-height: 1.65;
+    margin-top: 14px;
+  }
+
+  /* CHECKLIST */
+  .checklist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 0.83rem;
+    color: var(--text);
+  }
+  .check-box {
+    width: 18px; height: 18px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--green-dim), var(--blue));
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #000;
+    font-weight: 900;
+  }
+
+  /* FOOTER */
+  .guide-footer {
+    text-align: center;
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.9;
+  }
+  .guide-footer span { color: var(--green); font-weight: 700; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .pblock, .step, .tool-card, .check-item { animation: fadeUp 0.35s ease both; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-badge">Playerok Guide Series</div>
+  <h1>🔥 Максимальная<br><em>оптимизация FPS</em><br>во всех играх</h1>
+  <p class="hero-sub">Секреты и фишки которые знают единицы — Windows, драйверы, настройки графики, апскейлинг и скрытые твики. Применяй всё сразу и получи +40–80% к плавности.</p>
+  <div class="fps-meter">
+    <div class="fps-bar" style="height:18px;background:#1e3a2a;"></div>
+    <div class="fps-bar" style="height:24px;background:#1e4a30;"></div>
+    <div class="fps-bar" style="height:20px;background:#1e5535;"></div>
+    <div class="fps-bar" style="height:32px;background:#00a854;"></div>
+    <div class="fps-bar" style="height:42px;background:#00c85e;"></div>
+    <div class="fps-bar" style="height:55px;background:#00e066;"></div>
+    <div class="fps-bar" style="height:68px;background:#00e676;"></div>
+    <div class="fps-bar" style="height:80px;background:#33ff8c;"></div>
+    <div class="fps-bar" style="height:68px;background:#00e676;"></div>
+    <div class="fps-bar" style="height:55px;background:#00e066;"></div>
+    <div class="fps-bar" style="height:42px;background:#00c85e;"></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ШАГИ ДО НАЧАЛА -->
+  <div class="sh"><div class="sh-icon">🔍</div><h2>Шаг 0 — сначала пойми узкое место</h2><div class="sh-line"></div></div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div>
+        <strong>Поставь MSI Afterburner + RivaTuner</strong>
+        <p>Включи оверлей прямо в игре: FPS, FrameTime, загрузка GPU/CPU, температуры, VRAM. Это твой главный диагностический инструмент. Без него ты стреляешь вслепую.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div>
+        <strong>GPU 95–99% → упор в видеокарту</strong>
+        <p>Лечится снижением настроек графики или разрешения. DLSS/FSR сюда — отличное решение. Апгрейд GPU — радикальное.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div>
+        <strong>CPU 70–100%, GPU 50–80% → упор в процессор</strong>
+        <p>Снижай настройки дальности прорисовки, плотности толпы, физики. Убивай фоновые процессы. Проверь температуры — перегрев CPU убивает FPS без предупреждения.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div>
+        <strong>VRAM забита → статтеры и рывки</strong>
+        <p>Снижай качество текстур, отключай Ray Tracing, уменьшай разрешение рендера. <code>VRAM = текстуры + RT + рендер</code>. Всё это жрёт видеопамять.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINDOWS -->
+  <div class="sh"><div class="sh-icon">🪟</div><h2>Windows — скрытые настройки</h2><div class="sh-line"></div></div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">①</div>
+      <div>
+        <strong>Режим электропитания → Максимальная производительность</strong>
+        <p>Панель управления → Электропитание → "Высокая производительность" или "Максимальная производительность". Если нет — жми "Показать дополнительные схемы". Это +5–10% FPS просто так, без ничего. На ноутбуках особенно важно — по умолчанию там стоит "Сбалансированный".</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">②</div>
+      <div>
+        <strong>Отключи визуальные эффекты Windows</strong>
+        <p><code>Win+R → sysdm.cpl</code> → вкладка "Дополнительно" → "Быстродействие" → "Обеспечить наилучшее быстродействие". Анимации, прозрачность, тени окон — всё это пожирает GPU понемногу.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">③</div>
+      <div>
+        <strong>Game Mode + Hardware-accelerated GPU Scheduling (HAGS)</strong>
+        <p>Параметры → Игры → Игровой режим → Вкл. Там же → Параметры → Дисплей → Планирование GPU с аппаратным ускорением → Вкл. HAGS снижает задержку ввода и помогает стабилизировать FPS на современных картах.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">④</div>
+      <div>
+        <strong>Отключи службы-паразиты</strong>
+        <p>Антивирус, браузер с 50 вкладками, Discord с видео, GeForce Experience оверлей — всё это сидит в фоне и жрёт ресурсы. Перед игровой сессией закрывай лишнее. <code>Диспетчер задач → вкладка Автозагрузка</code> — посмотри что стартует вместе с Windows.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">⑤</div>
+      <div>
+        <strong>Приоритет процесса игры</strong>
+        <p>Запусти игру → <code>Ctrl+Shift+Esc</code> → Подробности → найди .exe игры → ПКМ → Приоритет → "Высокий". Windows начнёт отдавать игре CPU в первую очередь. Не ставь "Реального времени" — система может зависнуть.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ДРАЙВЕРЫ -->
+  <div class="sh"><div class="sh-icon">🎮</div><h2>NVIDIA и AMD — правильные настройки</h2><div class="sh-line"></div></div>
+  <div class="priority-grid">
+    <div class="pblock impact-max">
+      <span class="pblock-emoji">⚡</span>
+      <div class="pblock-tag">NVIDIA · Макс. прирост</div>
+      <div class="pblock-title">Режим управления питанием</div>
+      <p>Панель управления NVIDIA → Управление параметрами 3D → "Режим управления питанием" → <strong>Предпочтительный режим максимальной производительности</strong>. По умолчанию стоит "Адаптивный" — GPU занижает частоты.</p>
+      <div class="pblock-tip">+ Отключи V-Sync в панели NVIDIA. Вместо него — G-Sync (если монитор поддерживает) или просто лимит FPS в игре.</div>
+    </div>
+    <div class="pblock impact-max">
+      <span class="pblock-emoji">🔴</span>
+      <div class="pblock-tag">AMD · Макс. прирост</div>
+      <div class="pblock-title">Power Tuning → Turbo</div>
+      <p>AMD Radeon Software → вкладка Performance → Power Tuning → активируй <strong>Max Performance</strong> или Турбо. Аналогично NVIDIA — по умолчанию карта не работает в полную.</p>
+      <div class="pblock-tip">FreeSync — оставь включённым только если монитор поддерживает. Если нет — отключай, он создаёт задержку.</div>
+    </div>
+    <div class="pblock impact-high">
+      <span class="pblock-emoji">🔄</span>
+      <div class="pblock-tag">Оба · Важно</div>
+      <div class="pblock-title">Чистая переустановка драйвера</div>
+      <p>Скачай DDU (Display Driver Uninstaller), в безопасном режиме удали старые драйверы полностью. Потом ставь свежий с официального сайта. "Чистая установка" — галочка есть и в установщике NVIDIA.</p>
+      <div class="pblock-tip">Битые или устаревшие драйверы — одна из главных причин просадок FPS которую не видно "на глаз".</div>
+    </div>
+    <div class="pblock impact-high">
+      <span class="pblock-emoji">🌡️</span>
+      <div class="pblock-tag">Железо · Скрытый убийца</div>
+      <div class="pblock-title">Температуры и троттлинг</div>
+      <p>GPU до 83°C — норма. CPU до 85–90°C — приемлемо. Если выше — GPU/CPU снижает частоты автоматически (троттлинг) и FPS падает резко. Продуй пыль. Обнови термопасту если ПК старше 2–3 лет.</p>
+      <div class="pblock-tip">Перегрев — самая частая причина "внезапных" просадок в середине игры.</div>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ ГРАФИКИ -->
+  <div class="sh"><div class="sh-icon">🖥️</div><h2>Настройки графики — что резать, что оставить</h2><div class="sh-line"></div></div>
+  <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+    <table class="gtable">
+      <thead>
+        <tr>
+          <th>Настройка</th>
+          <th>Влияние на FPS</th>
+          <th>Рекомендация</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="setting-name">Разрешение</span></td>
+          <td><span class="impact-chip chip-max">МАКСИМАЛЬНОЕ</span></td>
+          <td class="rec-val">1080p вместо 1440p = +40–60%</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Сглаживание (Anti-Aliasing)</span></td>
+          <td><span class="impact-chip chip-max">МАКСИМАЛЬНОЕ</span></td>
+          <td class="rec-val">TAA или DLSS/FSR вместо MSAA</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Тени (Shadows)</span></td>
+          <td><span class="impact-chip chip-max">МАКСИМАЛЬНОЕ</span></td>
+          <td class="rec-val">Средние или Низкие</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Ray Tracing (RT)</span></td>
+          <td><span class="impact-chip chip-max">МАКСИМАЛЬНОЕ</span></td>
+          <td class="rec-val">Выкл. если не топовая карта</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Объёмное освещение</span></td>
+          <td><span class="impact-chip chip-high">ВЫСОКОЕ</span></td>
+          <td class="rec-val">Низкое или Выкл.</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Дальность прорисовки</span></td>
+          <td><span class="impact-chip chip-high">ВЫСОКОЕ (CPU)</span></td>
+          <td class="rec-val">Средняя. Критично при CPU-bottleneck</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Ambient Occlusion (AO)</span></td>
+          <td><span class="impact-chip chip-high">ВЫСОКОЕ</span></td>
+          <td class="rec-val">Выкл. или SSAO (не HBAO+)</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Качество текстур</span></td>
+          <td><span class="impact-chip chip-low">НИЗКОЕ</span></td>
+          <td class="rec-val">Оставь Высокое — FPS не трогает, только VRAM</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">Анизотропная фильтрация</span></td>
+          <td><span class="impact-chip chip-low">НИЗКОЕ</span></td>
+          <td class="rec-val">8x — разницы с 16x почти нет, FPS +</td>
+        </tr>
+        <tr>
+          <td><span class="setting-name">V-Sync</span></td>
+          <td><span class="impact-chip chip-high">ВЫСОКОЕ (latency)</span></td>
+          <td class="rec-val">Выкл. → используй лимит FPS</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="warn">
+    💡 <strong>Фишка:</strong> текстуры почти не бьют по FPS, но бьют по VRAM. Если VRAM мало — снижай текстуры. Если хватает — оставляй максимальные, картинка лучше, FPS тот же.
+  </div>
+
+  <!-- АПСКЕЙЛИНГ -->
+  <div class="sh"><div class="sh-icon">🚀</div><h2>DLSS / FSR / XeSS — бесплатный FPS</h2><div class="sh-line"></div></div>
+  <div class="upscale-grid">
+    <div class="upscale-card">
+      <div class="upscale-logo nvidia">DLSS 3</div>
+      <div class="upscale-name">NVIDIA · только RTX</div>
+      <div class="upscale-fps">+60–120%</div>
+      <div class="upscale-label">прирост FPS</div>
+    </div>
+    <div class="upscale-card">
+      <div class="upscale-logo amd">FSR 3</div>
+      <div class="upscale-name">AMD · работает на любой карте</div>
+      <div class="upscale-fps">+40–80%</div>
+      <div class="upscale-label">прирост FPS</div>
+    </div>
+    <div class="upscale-card">
+      <div class="upscale-logo intel">XeSS</div>
+      <div class="upscale-name">Intel · универсальный</div>
+      <div class="upscale-fps">+30–60%</div>
+      <div class="upscale-label">прирост FPS</div>
+    </div>
+  </div>
+  <div class="steps" style="margin-top: 12px;">
+    <div class="step">
+      <div class="step-num">!</div>
+      <div>
+        <strong>Как использовать: режим Quality или Balanced</strong>
+        <p>В настройках графики ищи DLSS / FSR / XeSS. Включай режим <code>Quality</code> — картинка почти как нативная, FPS резко растёт. <code>Balanced</code> — чуть мыльнее, FPS ещё выше. Performance — только если совсем всё плохо. FSR работает на любой видеокарте включая старые AMD и NVIDIA — это главная фишка.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ИНСТРУМЕНТЫ -->
+  <div class="sh"><div class="sh-icon">🛠️</div><h2>Инструменты профи</h2><div class="sh-line"></div></div>
+  <div class="tools-grid">
+    <div class="tool-card">
+      <div class="tool-name">MSI Afterburner <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Главный инструмент. Мониторинг всего в оверлее + разгон GPU. +10–15% FPS от правильного разгона.</p>
+    </div>
+    <div class="tool-card">
+      <div class="tool-name">RivaTuner Statistics <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Работает вместе с Afterburner. Оверлей с FPS и FrameTime прямо в игре. Лимит FPS без V-Sync задержки.</p>
+    </div>
+    <div class="tool-card">
+      <div class="tool-name">DDU <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Display Driver Uninstaller. Чистая удаляет старые дрова до основания. Обязателен перед переустановкой драйвера.</p>
+    </div>
+    <div class="tool-card">
+      <div class="tool-name">CPU-Z / GPU-Z <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Полная инфа о железе — частоты, тайминги RAM, температуры. Помогает понять что реально происходит.</p>
+    </div>
+    <div class="tool-card">
+      <div class="tool-name">Process Lasso <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Автоматически выставляет высокий приоритет играм. Умнее чем ручной приоритет в диспетчере задач.</p>
+    </div>
+    <div class="tool-card">
+      <div class="tool-name">Malwarebytes <span class="tool-free">FREE</span></div>
+      <p class="tool-desc">Майнеры и трояны тихо жрут GPU/CPU в фоне. Один скан может вернуть 20–30% FPS которых ты не видел.</p>
+    </div>
+  </div>
+
+  <!-- ЧЕКЛИСТ -->
+  <div class="sh"><div class="sh-icon">✅</div><h2>Быстрый чеклист перед игровой сессией</h2><div class="sh-line"></div></div>
+  <div class="checklist">
+    <div class="check-item"><div class="check-box">✓</div>Режим питания → Максимальная производительность</div>
+    <div class="check-item"><div class="check-box">✓</div>Закрыт браузер и лишние приложения</div>
+    <div class="check-item"><div class="check-box">✓</div>Discord — отключить видео и оверлей</div>
+    <div class="check-item"><div class="check-box">✓</div>V-Sync выключен, лимит FPS выставлен</div>
+    <div class="check-item"><div class="check-box">✓</div>DLSS/FSR включён (Quality/Balanced)</div>
+    <div class="check-item"><div class="check-box">✓</div>Ray Tracing выключен (если не топ-карта)</div>
+    <div class="check-item"><div class="check-box">✓</div>Тени на Средние, AO на Выкл.</div>
+    <div class="check-item"><div class="check-box">✓</div>Приоритет питания GPU → Макс. производительность</div>
+    <div class="check-item"><div class="check-box">✓</div>Температуры в норме (проверь в Afterburner)</div>
+    <div class="check-item"><div class="check-box">✓</div>Драйвер обновлён в последние 2–3 месяца</div>
+  </div>
+
+  <div class="guide-footer">
+    <p><span>Максимальная оптимизация FPS во всех играх</span></p>
+    <p>Актуально для Windows 10/11 · NVIDIA &amp; AMD · 2025 · Playerok Guide Series</p>
+  </div>
+
+</div>
+</body>
+</html>
